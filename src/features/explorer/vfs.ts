@@ -143,6 +143,8 @@ export function defaultProject(): FileMap {
       "test survivors AshenCrucible B == 0",
       "test stat AshenCrucible Pyraxis hp == 0",
       "test fires AshenCrucible EmberCrown",
+      "test fires AshenCrucible AshNova",
+      "test fires AshenCrucible Benediction",
       "test fires AshenCrucible MoltenHeart",
       "test fires AshenCrucible AshenFury",
       "test fires AshenCrucible WrathOfAsh",

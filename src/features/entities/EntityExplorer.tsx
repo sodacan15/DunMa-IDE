@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Activity, ArrowUpRight, Bolt, Shield, Swords } from 'lucide-react';
 import {
   parseDunMa,
+  recipientText,
   type AbilityDecl,
   type Condition,
   type Effect,
@@ -77,9 +78,9 @@ function formatCondition(condition: Condition): string {
 function formatEffect(effect: Effect): string {
   if (effect.kind === 'modify') {
     const sign = effect.amount > 0 ? '+' : '';
-    return `modify ${effect.stat} ${sign}${effect.amount} to ${effect.who}`;
+    return `modify ${effect.stat} ${sign}${effect.amount} to ${recipientText(effect.who)}`;
   }
-  return `${effect.kind} ${formatExpr(effect.amount)} to ${effect.who}`;
+  return `${effect.kind} ${formatExpr(effect.amount)} to ${recipientText(effect.who)}`;
 }
 
 export function EntityExplorer({

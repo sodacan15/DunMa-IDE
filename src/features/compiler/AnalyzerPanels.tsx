@@ -1,7 +1,7 @@
 /** Syntax (AST) and Semantic analyzer visualizers for the bottom dock. */
 import { useMemo, useState } from "react";
 import { AlertCircle, AlertTriangle, ChevronDown, ChevronRight, Info } from "lucide-react";
-import { parseDunMa, validateProgram } from "../../core";
+import { parseDunMa, recipientText, validateProgram } from "../../core";
 import type { Condition, Effect, Expr, UnitDecl } from "../../core";
 
 type AstNode = {
@@ -37,8 +37,8 @@ function conditionText(condition: Condition): string {
 }
 
 function effectText(effect: Effect): string {
-  if (effect.kind === "modify") return `modify ${effect.stat} ${effect.amount > 0 ? "+" : ""}${effect.amount} to ${effect.who}`;
-  return `${effect.kind} ${exprText(effect.amount)} to ${effect.who}`;
+  if (effect.kind === "modify") return `modify ${effect.stat} ${effect.amount > 0 ? "+" : ""}${effect.amount} to ${recipientText(effect.who)}`;
+  return `${effect.kind} ${exprText(effect.amount)} to ${recipientText(effect.who)}`;
 }
 
 function exprNode(expr: Expr): AstNode {
@@ -163,7 +163,7 @@ function ruleRefs(effects: Effect[], condition?: Condition): string[] {
   const refs = new Set<string>();
   if (condition) conditionRefs(condition, refs);
   for (const effect of effects) {
-    if (effect.kind === "modify") refs.add(`${effect.who}.${effect.stat}`);
+    if (effect.kind === "modify") refs.add(`${recipientText(effect.who)}.${effect.stat}`);
     else exprRefs(effect.amount, refs);
   }
   return [...refs].sort();

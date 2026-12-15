@@ -29,6 +29,16 @@ export interface BinaryExpr extends SourceLocation {
 
 export type Expr = NumberExpr | ReferenceExpr | UnaryExpr | BinaryExpr;
 export type Who = "self" | "target" | "source";
+/** A unit selector usable as an effect recipient, including team-wide selectors. */
+export type Recipient = Who | "enemies" | "allies";
+/** Recipient list: a bare selector or an array such as [enemies] or [target, source]. */
+export interface RecipientGroup extends SourceLocation {
+  type: "group";
+  members: Recipient[];
+}
+export type EffectRecipient = Recipient | RecipientGroup;
+export const recipientText = (who: EffectRecipient): string =>
+  typeof who === "string" ? who : `[${who.members.join(", ")}]`;
 export type DunMaEventName = "damaged" | "healed" | "defeated";
 
 export interface CompareCondition extends SourceLocation {
@@ -55,14 +65,14 @@ export type Condition = CompareCondition | NotCondition | LogicCondition;
 export interface DealEffect extends SourceLocation {
   kind: "deal" | "heal";
   amount: Expr;
-  who: Who;
+  who: EffectRecipient;
 }
 
 export interface ModifyEffect extends SourceLocation {
   kind: "modify";
   stat: string;
   amount: number;
-  who: Who;
+  who: EffectRecipient;
 }
 
 export type Effect = DealEffect | ModifyEffect;

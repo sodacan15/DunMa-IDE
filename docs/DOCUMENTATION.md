@@ -112,6 +112,7 @@ run Skirmish;            // simulate
 | `passive N on <event> [when c] [limit n per turn] { … }` | Fires on `damaged`, `healed`, `defeated` |
 | `ability N [unlock when c] [priority n] { … }` | Action chosen on the unit's turn (highest priority that is unlocked) |
 | Effects | `deal e to who;` `heal e to who;` `modify stat e to who;` |
+| Recipients | `self`, `target`, `source`, `enemies`, `allies` - or an array grouping them: `[enemies]`, `[self, allies]`, `[target, source]` |
 | References | `self`, `target`, `source` (+ `.stat`) |
 | Operators | `+ - * / % ^`, `< <= > >= == !=`, `and or not` |
 | Queries | `check B cycles;` `check B conflicts;` `run B;` |

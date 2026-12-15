@@ -1,14 +1,17 @@
 import {
   categoryForToken,
   parseDunMa,
+  recipientText,
   type AbilityDecl,
   type BattleDecl,
   type Condition,
   type DunMaProgram,
   type Effect,
+  type EffectRecipient,
   type Expr,
   type PassiveDecl,
   type PolicyStrategy,
+  type Recipient,
   type SourceLocation,
   type UnitDecl,
   type Who,
@@ -427,7 +430,7 @@ function semanticDiagnostics(
               effect,
             ));
           }
-          if (effect.who === "source" && kind === "ability") {
+          if ((effect.who === "source" || (typeof effect.who !== "string" && effect.who.members.includes("source"))) && kind === "ability") {
             diagnostics.push(makeDiagnostic(
               "error",
               "SEM-019",
@@ -438,7 +441,7 @@ function semanticDiagnostics(
         } else {
           collectExprReferences(effect.amount, (who, stat, loc) => checkReference(who, stat, loc, unit, kind, rule.name));
           checkExpressionRules(effect.amount, diagnostics, `${unit.name}.${rule.name}`);
-          if (effect.who === "source" && kind === "ability") {
+          if ((effect.who === "source" || (typeof effect.who !== "string" && effect.who.members.includes("source"))) && kind === "ability") {
             diagnostics.push(makeDiagnostic(
               "error",
               "SEM-019",
@@ -953,66 +956,80 @@ function runBattle(program: DunMaProgram, battle: BattleDecl): BattleResult {
     turn: number,
     chainIndex?: number,
   ) => {
-    const context: EvalContext = { self: owner, target, source };
+    const membersOf = (who: Recipient): RuntimeUnit[] => {
+      if (who === "self") return [owner];
+      if (who === "target") return target ? [target] : [];
+      if (who === "source") return source ? [source] : [];
+      if (who === "enemies") return units.filter((unit) => unit.alive && unit.teamIndex !== owner.teamIndex);
+      return units.filter((unit) => unit.alive && unit.teamIndex === owner.teamIndex);
+    };
+    const recipientsOf = (who: EffectRecipient): RuntimeUnit[] => {
+      const list = typeof who === "string" ? membersOf(who) : who.members.flatMap(membersOf);
+      return [...new Map(list.map((unit) => [unit.id, unit])).values()];
+    };
     for (const effect of effects) {
-      const recipient = effect.who === "self" ? owner : effect.who === "target" ? target : source;
-      if (!recipient) throw new Error(`No ${effect.who} unit is available for ${owner.label}.${ruleName}.`);
+      const recipients = recipientsOf(effect.who);
+      if (!recipients.length) throw new Error(`No ${recipientText(effect.who)} unit is available for ${owner.label}.${ruleName}.`);
+      const spreads = typeof effect.who !== "string" || effect.who === "enemies" || effect.who === "allies";
       const effectLabel = effect.kind === "modify"
-        ? `modify ${effect.stat} ${effect.amount} to ${effect.who}`
-        : `${effect.kind} ${effect.who}`;
-      let stat: string | undefined;
-      let beforeValue: number | undefined;
-      let afterValue: number | undefined;
+        ? `modify ${effect.stat} ${effect.amount} to ${recipientText(effect.who)}`
+        : `${effect.kind} ${recipientText(effect.who)}`;
+      for (const recipient of recipients) {
+        const context: EvalContext = { self: owner, target: spreads ? recipient : target, source };
+        let stat: string | undefined;
+        let beforeValue: number | undefined;
+        let afterValue: number | undefined;
 
-      if (effect.kind === "modify") {
-        const beforeStat = recipient.stats[effect.stat];
-        if (beforeStat === undefined) throw new Error(`${recipient.label} does not declare stat “${effect.stat}”.`);
-        beforeValue = beforeStat;
-        afterValue = Math.max(0, beforeStat + effect.amount);
-        if (!Number.isSafeInteger(afterValue)) throw new Error("Stat result exceeds the safe integer range.");
-        recipient.stats[effect.stat] = afterValue;
-        if (effect.stat === vital && afterValue <= 0) recipient.alive = false;
-        stat = effect.stat;
-      } else {
-        const amountValue = evaluateExpr(effect.amount, context);
-        const amount = Number(integerPart(amountValue));
-        if (!Number.isSafeInteger(amount)) throw new Error("Effect amount exceeds the safe integer range.");
-        if (amount <= 0 || !recipient.alive) continue;
-        const beforeVital = recipient.stats[vital];
-        if (beforeVital === undefined) throw new Error(`${recipient.label} does not declare the vital stat “${vital}”.`);
-        beforeValue = beforeVital;
-        if (effect.kind === "deal") {
-          afterValue = Math.max(0, beforeVital - amount);
-          recipient.stats[vital] = afterValue;
-          if (afterValue < beforeVital) {
-            queue.push({ kind: "damaged", target: recipient, source: owner });
-            if (beforeVital > 0 && afterValue === 0) {
-              recipient.alive = false;
-              queue.push({ kind: "defeated", target: recipient, source: owner });
-            }
-          }
+        if (effect.kind === "modify") {
+          const beforeStat = recipient.stats[effect.stat];
+          if (beforeStat === undefined) throw new Error(`${recipient.label} does not declare stat “${effect.stat}”.`);
+          beforeValue = beforeStat;
+          afterValue = Math.max(0, beforeStat + effect.amount);
+          if (!Number.isSafeInteger(afterValue)) throw new Error("Stat result exceeds the safe integer range.");
+          recipient.stats[effect.stat] = afterValue;
+          if (effect.stat === vital && afterValue <= 0) recipient.alive = false;
+          stat = effect.stat;
         } else {
-          afterValue = beforeVital + amount;
-          if (!Number.isSafeInteger(afterValue)) throw new Error("Vital stat exceeds the safe integer range.");
-          recipient.stats[vital] = afterValue;
-          if (afterValue > beforeVital) queue.push({ kind: "healed", target: recipient, source: owner });
+          const amountValue = evaluateExpr(effect.amount, context);
+          const amount = Number(integerPart(amountValue));
+          if (!Number.isSafeInteger(amount)) throw new Error("Effect amount exceeds the safe integer range.");
+          if (amount <= 0 || !recipient.alive) continue;
+          const beforeVital = recipient.stats[vital];
+          if (beforeVital === undefined) throw new Error(`${recipient.label} does not declare the vital stat “${vital}”.`);
+          beforeValue = beforeVital;
+          if (effect.kind === "deal") {
+            afterValue = Math.max(0, beforeVital - amount);
+            recipient.stats[vital] = afterValue;
+            if (afterValue < beforeVital) {
+              queue.push({ kind: "damaged", target: recipient, source: owner });
+              if (beforeVital > 0 && afterValue === 0) {
+                recipient.alive = false;
+                queue.push({ kind: "defeated", target: recipient, source: owner });
+              }
+            }
+          } else {
+            afterValue = beforeVital + amount;
+            if (!Number.isSafeInteger(afterValue)) throw new Error("Vital stat exceeds the safe integer range.");
+            recipient.stats[vital] = afterValue;
+            if (afterValue > beforeVital) queue.push({ kind: "healed", target: recipient, source: owner });
+          }
+          stat = vital;
         }
-        stat = vital;
-      }
 
-      makeBattleEvent({
-        round,
-        turn,
-        kind: ruleKind,
-        label: ruleKind === "passive" ? `${owner.label}.${ruleName} fires` : `${owner.label} · ${ruleName}`,
-        description: `${effectLabel}${stat && beforeValue !== undefined && afterValue !== undefined ? ` · ${recipient.label} ${stat} ${beforeValue} → ${afterValue}` : ""}`,
-        source: owner.label,
-        target: recipient.label,
-        stat,
-        before: beforeValue,
-        after: afterValue,
-        chainIndex,
-      }, events);
+        makeBattleEvent({
+          round,
+          turn,
+          kind: ruleKind,
+          label: ruleKind === "passive" ? `${owner.label}.${ruleName} fires` : `${owner.label} · ${ruleName}`,
+          description: `${effectLabel}${stat && beforeValue !== undefined && afterValue !== undefined ? ` · ${recipient.label} ${stat} ${beforeValue} → ${afterValue}` : ""}`,
+          source: owner.label,
+          target: recipient.label,
+          stat,
+          before: beforeValue,
+          after: afterValue,
+          chainIndex,
+        }, events);
+      }
     }
   };
 

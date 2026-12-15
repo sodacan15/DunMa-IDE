@@ -1,7 +1,7 @@
 import type { DunMaDiagnostic } from "../types";
 import { scanDunMa, diagnostic, KEYWORDS, RESERVED_WORDS, PROTOTYPE_WORDS, TOP_LEVEL_WORDS, SPECIAL_WORDS, LOGICAL_WORDS, type Token } from "../lexer";
 import type * as AST from "./ast";
-import type { AbilityDecl, BattleDecl, BinaryExpr, CompareCondition, Condition, DealEffect, DunMaProgram, Effect, EngineDecl, Expr, LogicCondition, ModifyEffect, NotCondition, NumberExpr, PassiveDecl, PolicyDecl, PolicyStrategy, QueryDecl, ReferenceExpr, StatDecl, TeamDecl, UnaryExpr, UnitDecl, Who, DunMaEventName } from "./ast";
+import type { AbilityDecl, BattleDecl, BinaryExpr, CompareCondition, Condition, DealEffect, DunMaProgram, Effect, EffectRecipient, EngineDecl, Expr, LogicCondition, ModifyEffect, NotCondition, NumberExpr, PassiveDecl, PolicyDecl, PolicyStrategy, QueryDecl, Recipient, ReferenceExpr, StatDecl, TeamDecl, UnaryExpr, UnitDecl, Who, DunMaEventName } from "./ast";
 
 class ParseFault extends Error {
   constructor(
@@ -322,24 +322,42 @@ class Parser {
       const kind = start.value as "deal" | "heal";
       const amount = this.expression();
       this.expect("to", "“to”");
-      const who = this.expectWord(["self", "target", "source"], "recipient (self, target, or source)");
+      const who = this.recipient();
       this.expect(";");
-      return { kind, amount, who: who.value as Who, line: start.line, column: start.column };
+      return { kind, amount, who, line: start.line, column: start.column };
     }
     this.expect("modify");
     const stat = this.expectId("a stat name");
     const amount = this.signedInteger();
     this.expect("to", "“to”");
-    const who = this.expectWord(["self", "target", "source"], "recipient (self, target, or source)");
+    const who = this.recipient();
     this.expect(";");
     return {
       kind: "modify",
       stat: stat.value,
       amount,
-      who: who.value as Who,
+      who,
       line: start.line,
       column: start.column,
     };
+  }
+
+  /** Effect recipient: self/target/source/enemies/allies, or an array of them. */
+  private recipient(): EffectRecipient {
+    const start = this.current();
+    const choices = ["self", "target", "source", "enemies", "allies"] as const;
+    if (this.match("[")) {
+      const members: Recipient[] = [];
+      if (this.current().value !== "]") {
+        members.push(this.expectWord(choices, "a recipient (self, target, source, enemies or allies)").value as Recipient);
+        while (this.match(",")) {
+          members.push(this.expectWord(choices, "a recipient (self, target, source, enemies or allies)").value as Recipient);
+        }
+      }
+      this.expect("]");
+      return { type: "group", members, line: start.line, column: start.column };
+    }
+    return this.expectWord(choices, "recipient (self, target, source, enemies or allies)").value as Recipient;
   }
 
   private parseBattle(): BattleDecl {

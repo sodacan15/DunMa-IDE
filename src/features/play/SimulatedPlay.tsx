@@ -20,11 +20,14 @@ import {
 import { simulateBattle } from '../../core';
 import {
   parseDunMa,
+  recipientText,
   type AbilityDecl,
   type BattleDecl,
   type Condition,
   type Effect,
+  type EffectRecipient,
   type Expr,
+  type Recipient,
   type UnitDecl,
 } from '../../core';
 import type { BattleEvent } from '../../core';
@@ -273,36 +276,50 @@ function runAction(
     sourceUnit: LiveUnit | undefined,
     chainIndex?: number,
   ) => {
-    const context = { self: owner, target: targetUnit, source: sourceUnit };
+    const membersOf = (who: Recipient): LiveUnit[] => {
+      if (who === 'self') return [owner];
+      if (who === 'target') return targetUnit ? [targetUnit] : [];
+      if (who === 'source') return sourceUnit ? [sourceUnit] : [];
+      if (who === 'enemies') return units.filter((unit) => unit.alive && unit.teamIndex !== owner.teamIndex);
+      return units.filter((unit) => unit.alive && unit.teamIndex === owner.teamIndex);
+    };
+    const recipientsOf = (who: EffectRecipient): LiveUnit[] => {
+      const list = typeof who === 'string' ? membersOf(who) : who.members.flatMap(membersOf);
+      return [...new Map(list.map((unit) => [unit.id, unit])).values()];
+    };
     for (const effect of effects) {
-      const recipient = effect.who === 'self' ? owner : effect.who === 'target' ? targetUnit : sourceUnit;
-      if (!recipient) throw new Error(`This effect needs a ${effect.who} unit.`);
-      if (effect.kind === 'modify') {
-        const before = recipient.stats[effect.stat];
-        if (before === undefined) throw new Error(`${recipient.label} does not have a ${effect.stat} stat.`);
-        const after = Math.max(0, before + effect.amount);
-        recipient.stats[effect.stat] = after;
-        if (effect.stat === vital && after <= 0) recipient.alive = false;
-        addEffectEvent(owner, recipient, name, effectKind, `modify ${effect.stat} ${effect.amount > 0 ? '+' : ''}${effect.amount}`, effect.stat, before, after, chainIndex);
-        continue;
-      }
-
-      const amount = Math.trunc(resolveExpr(effect.amount, context));
-      if (amount <= 0 || !recipient.alive) continue;
-      const before = recipient.stats[vital];
-      if (before === undefined) throw new Error(`${recipient.label} does not have the engine vital stat ${vital}.`);
-      const after = effect.kind === 'deal' ? Math.max(0, before - amount) : before + amount;
-      recipient.stats[vital] = after;
-      if (effect.kind === 'deal' && after < before) {
-        queue.push({ event: 'damaged', target: recipient, source: owner });
-        if (before > 0 && after === 0) {
-          recipient.alive = false;
-          queue.push({ event: 'defeated', target: recipient, source: owner });
+      const recipients = recipientsOf(effect.who);
+      if (!recipients.length) throw new Error(`This effect needs a ${recipientText(effect.who)} unit.`);
+      const spreads = typeof effect.who !== 'string' || effect.who === 'enemies' || effect.who === 'allies';
+      for (const recipient of recipients) {
+        const context = { self: owner, target: spreads ? recipient : targetUnit, source: sourceUnit };
+        if (effect.kind === 'modify') {
+          const before = recipient.stats[effect.stat];
+          if (before === undefined) throw new Error(`${recipient.label} does not have a ${effect.stat} stat.`);
+          const after = Math.max(0, before + effect.amount);
+          recipient.stats[effect.stat] = after;
+          if (effect.stat === vital && after <= 0) recipient.alive = false;
+          addEffectEvent(owner, recipient, name, effectKind, `modify ${effect.stat} ${effect.amount > 0 ? '+' : ''}${effect.amount}`, effect.stat, before, after, chainIndex);
+          continue;
         }
-      } else if (effect.kind === 'heal' && after > before) {
-        queue.push({ event: 'healed', target: recipient, source: owner });
+
+        const amount = Math.trunc(resolveExpr(effect.amount, context));
+        if (amount <= 0 || !recipient.alive) continue;
+        const before = recipient.stats[vital];
+        if (before === undefined) throw new Error(`${recipient.label} does not have the engine vital stat ${vital}.`);
+        const after = effect.kind === 'deal' ? Math.max(0, before - amount) : before + amount;
+        recipient.stats[vital] = after;
+        if (effect.kind === 'deal' && after < before) {
+          queue.push({ event: 'damaged', target: recipient, source: owner });
+          if (before > 0 && after === 0) {
+            recipient.alive = false;
+            queue.push({ event: 'defeated', target: recipient, source: owner });
+          }
+        } else if (effect.kind === 'heal' && after > before) {
+          queue.push({ event: 'healed', target: recipient, source: owner });
+        }
+        addEffectEvent(owner, recipient, name, effectKind, `${effect.kind} ${amount}`, vital, before, after, chainIndex);
       }
-      addEffectEvent(owner, recipient, name, effectKind, `${effect.kind} ${amount}`, vital, before, after, chainIndex);
     }
   };
 
@@ -957,7 +974,7 @@ export function SimulatedPlay({
 
 function effectSummary(effect: Effect) {
   if (effect.kind === 'modify') return `modify ${effect.stat} ${effect.amount > 0 ? '+' : ''}${effect.amount}`;
-  return `${effect.kind} ${effect.who}`;
+  return `${effect.kind} ${recipientText(effect.who)}`;
 }
 
 function TeamPanel({

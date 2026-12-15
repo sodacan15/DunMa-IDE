@@ -163,26 +163,28 @@ export const ASHEN_CRUCIBLE_PROGRAM = `// Ashen Crucible - a big boss that brand
 //
 // Damage over time: Pyraxis' EmberCrown brands whoever strikes him, and a
 // branded healer takes burn damage whenever their kit ticks (heal or hit).
+// Once wounded, Pyraxis unleashes AshNova - an AoE that hits every living
+// enemy and feeds on the burn it stacks.
 engine { vital: hp; initiative: spd; attack: atk; }
 policy { order: priority, specific, declared; }
 
 unit Pyraxis {
-    stat hp = 170;
+    stat hp = 230;
     stat atk = 11;
-    stat def = 4;
-    stat spd = 5;
+    stat def = 5;
+    stat spd = 6;
     stat burn = 0;
     // The Tyrant's embers cling to attackers, and he mends as he is struck.
     passive EmberCrown on damaged limit 1 per turn {
         modify burn 1 to source;
     }
     passive MoltenHeart on damaged limit 1 per turn {
-        heal 2 to self;
+        heal 3 to self;
     }
-    passive AshenFury on damaged when self.hp < 90 limit 1 per turn {
+    passive AshenFury on damaged when self.hp < 120 limit 1 per turn {
         modify atk 3 to self;
     }
-    passive WrathOfAsh on damaged when self.hp < 60 limit 1 per turn {
+    passive WrathOfAsh on damaged when self.hp < 80 limit 1 per turn {
         deal 6 to source;
     }
     // Every strike feeds the brand, and the brand feeds the strike.
@@ -190,19 +192,24 @@ unit Pyraxis {
         deal self.atk to target;
         modify burn 1 to target;
     }
-    ability Pyre unlock when self.hp < 130 priority 2 {
-        deal self.atk + target.burn to target;
+    // AoE: hits every living enemy; the damage grows with each one's burn.
+    ability AshNova unlock when self.hp < 150 priority 2 {
+        deal self.atk + target.burn to [enemies];
+        modify burn 1 to [enemies];
+    }
+    ability Pyre unlock when self.hp < 110 priority 3 {
+        deal self.atk + target.burn + 2 to target;
         modify burn 1 to target;
     }
-    ability Cataclysm unlock when self.hp < 60 priority 3 {
-        deal self.atk + target.burn + 4 to target;
+    ability Cataclysm unlock when self.hp < 60 priority 4 {
+        deal self.atk + target.burn + 5 to target;
         modify burn 2 to target;
     }
 }
 
 unit Mavra {
-    stat hp = 44;
-    stat atk = 9;
+    stat hp = 50;
+    stat atk = 10;
     stat def = 2;
     stat spd = 7;
     stat burn = 0;
@@ -227,7 +234,7 @@ unit Mavra {
 }
 
 unit Ione {
-    stat hp = 38;
+    stat hp = 42;
     stat atk = 6;
     stat def = 3;
     stat spd = 6;
@@ -243,8 +250,9 @@ unit Ione {
         deal self.burn to self;
         modify grace 1 to self;
     }
+    // Group heal: every living ally mends, so the AoE can be answered.
     ability Benediction priority 1 {
-        heal 5 to self;
+        heal 5 to [allies];
     }
     ability Sanctum unlock when self.grace >= 6 priority 2 {
         heal 6 to self;
@@ -254,7 +262,7 @@ unit Ione {
 }
 
 unit Vess {
-    stat hp = 46;
+    stat hp = 52;
     stat atk = 8;
     stat def = 4;
     stat spd = 8;
@@ -275,11 +283,11 @@ unit Vess {
         deal self.atk + 3 to target;
         modify burn 2 to target;
     }
-    ability Molt unlock when self.hp < 20 priority 2 {
+    ability Molt unlock when self.hp < 24 priority 2 {
         heal 6 to self;
         modify def 3 to self;
     }
-    ability LastResort unlock when self.hp < 10 priority 3 {
+    ability LastResort unlock when self.hp < 12 priority 3 {
         deal self.atk + 8 to target;
         heal 4 to self;
     }

@@ -8,7 +8,7 @@ import { tags } from "@lezer/highlight";
 import { KEYWORDS, LOGICAL_WORDS, RESERVED_WORDS } from "../../core";
 
 const EVENTS = new Set(["damaged", "healed", "defeated", "attacked", "turn_start", "turn_end"]);
-const REFS = new Set(["self", "target", "source", "it"]);
+const REFS = new Set(["self", "target", "source", "enemies", "allies", "it"]);
 
 export const dunmaLanguage = StreamLanguage.define<{ inBlockComment: boolean; propertyNext: boolean }>({
   name: "dunma",
