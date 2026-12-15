@@ -11,6 +11,36 @@ NetBeans-style IDE for **DunMa**, a declarative language for turn-based RPG char
 * **Debugger, test runner, build/package lifecycle, built-in versioning and terminal.**
 * **Dark/light themes** plus accent **skins**.
 
+## DunMa in brief
+
+```dunma
+engine { vital: hp; initiative: spd; attack: atk; }
+
+unit Pyraxis {
+    stat hp = 230;
+    stat atk = 11;
+    stat burn = 0;
+    passive EmberCrown on damaged limit 1 per turn { modify burn 1 to source; }
+    ability Sear priority 1 { deal self.atk to target; }
+    ability AshNova priority 2 {                    // AoE when wounded
+        deal self.atk + target.burn to [enemies];   // every living enemy
+        modify burn 1 to [enemies];
+    }
+}
+
+battle AshenCrucible {   // party units omitted for brevity
+    team A: Mavra, Ione, Vess;
+    team B: Pyraxis;
+    seed 77;
+}
+
+run AshenCrucible;
+```
+
+Effect recipients are `self`, `target`, `source`, `enemies`, `allies` - or an array grouping them (`[enemies]`, `[allies]`, `[target, source]`). References inside expressions stay `self.stat`, `target.stat` and `source.stat`.
+
+The bundled project ships four sample programs (`skirmish`, `cycle_demo`, `cinder_boss`, `ashen_crucible`) and three test suites (`tests/skirmish.dtest`, `tests/bosses.dtest`, `tests/errors.dtest` - the latter asserts specific diagnostics from intentionally broken fixtures). Run them with **Alt+F6**.
+
 ## Tech stack
 
 | Layer | Choice |
