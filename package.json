@@ -1,0 +1,45 @@
+{
+  "name": "dunma-ide",
+  "productName": "DunMa IDE",
+  "version": "1.0.0",
+  "description": "DunMa IDE \u2014 declarative turn-based RPG combat language workbench",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "desktop": "vite build && electron .",
+    "package:win": "vite build && electron-packager . \"DunMa IDE (v2)\" --platform=win32 --arch=x64 --icon=electron/icon.ico --out=release --overwrite --asar --ignore=\"^/(src|release|node_modules|public|docs|index.html|tsconfig.json|vite.config.ts)\"",
+    "package:portable": "npm run package:win && powershell -NoProfile -Command \"Compress-Archive -Path 'release/DunMa IDE (v2)-win32-x64/*' -DestinationPath 'release/DunMa-IDE-v2-win32-x64.zip' -Force\"",
+    "package:linux": "vite build && electron-packager . \"DunMa IDE\" --platform=linux --arch=x64 --out=release --overwrite --asar --ignore=\"^/(src|release|node_modules|public|docs|index.html|tsconfig.json|vite.config.ts)\"",
+    "package:mac": "vite build && electron-packager . \"DunMa IDE\" --platform=darwin --arch=x64 --out=release --overwrite --asar --ignore=\"^/(src|release|node_modules|public|docs|index.html|tsconfig.json|vite.config.ts)\""
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.7",
+    "@codemirror/search": "^6.7.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.15",
+    "@lezer/highlight": "^1.2.5",
+    "lucide-react": "^1.66.0",
+    "react": "18",
+    "react-dom": "18"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.0",
+    "@types/react": "18",
+    "@types/react-dom": "18",
+    "@vitejs/plugin-react": "4",
+    "electron": "^33.4.11",
+    "typescript": "5",
+    "vite": "5"
+  },
+  "author": "Group 1 \u2013 BSCS 3-5, PUP Sta. Mesa"
+}

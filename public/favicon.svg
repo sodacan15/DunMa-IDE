@@ -1,0 +1,9 @@
+<svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="180" height="180" rx="36" fill="#171130"/>
+<g stroke-linejoin="round" stroke-linecap="round" fill="none">
+  <polygon points="90,28 146,60 146,124 90,156 34,124 34,60" stroke="#E3B54A" stroke-width="4"/>
+  <polygon points="90,58 124,120 56,120" stroke="#E3B54A" stroke-width="3"/>
+  <path d="M90 28V58M34 60L56 120M146 60L124 120M34 120H146M56 120L90 156M124 120L90 156M56 120L90 58L124 120" stroke="#9C8448" stroke-width="2.4" opacity="0.85"/>
+</g>
+<text x="90" y="111" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="bold" font-size="44" fill="#E3B54A">D</text>
+</svg>

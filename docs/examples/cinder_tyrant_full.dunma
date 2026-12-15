@@ -1,0 +1,283 @@
+/* ==========================================================
+   CINDER TYRANT - a boss fight for DunMa  (FULL-LANGUAGE DRAFT)
+   A party of three (Warden, Magus, Hero) versus one boss.
+   Same fight as the prototype file, plus the party-wide
+   effects, using the doc's draft Tier F words: side(allies),
+   side(enemies) and each(...). The prototype parser rejects
+   this file. allies = the caster's own team (caster included).
+   The exact shape of each(...) is still marked draft in the doc.
+
+   SHIELDS AND DEFENSE are ordinary designer stats, as the doc
+   intends (the engine has no built-in stat names):
+   - def  : subtracted inside deal formulas.
+   - ward : shield layers, built from heal + modify in Ward_Pop.
+   Every unit declares every stat, so any rule may read or
+   modify any stat on any unit.
+
+   PRIORITY = WEIGHT OF THE ATTACK
+     1 light, 2 standard, 3 medium, 4 heavy, 5 combo, 6 ultimate
+
+   UNIQUE INTERACTIONS
+   0. Warden shields and heals the whole party; Hero heals the whole party.
+   1. Steam_Burst wraps the Magus in a ward layer.
+   2. Conduction: a ward layer popping on the Magus gives volt.
+      Steam -> ward -> pop -> volt -> Overload or Shatter.
+   3. Every Magus spell adds self.ward, so shields add power.
+   4. Combos: fire+frost Steam_Burst, fire+volt Overload,
+      frost+volt Shatter, all three Cataclysm.
+   5. modify is silent: Overload's true damage builds no boss
+      rage and skips Magma_Hide.
+   6. Inferno_Breath burns off a ward layer silently, so no
+      Ward_Pop heal.
+   7. Bulwark_Bell drains the boss's rage, delaying its Slam.
+   8. Hero heals scale with atk, and Radiant_Mend raises atk.
+   9. Boss Spoils: if the boss kills a party member it gains atk.
+   Heal has no max in the prototype (max defaults to unbounded).
+   ========================================================== */
+
+engine { vital: hp; initiative: spd; attack: atk; }
+
+/* Highest priority first, then the rule with more comparisons,
+   then declaration order. */
+policy { order: priority, specific, declared; }
+
+/* ---------- WARDEN: shields the whole party ----------
+   beat 0 -> Aegis_Chant -> 1 -> Shield_Bash -> 0
+   charge builds each turn; at 3, Bulwark_Bell rings. */
+unit Warden {
+    stat hp = 60;
+    stat atk = 6;
+    stat def = 6;
+    stat spd = 4;
+    stat beat = 0;
+    stat charge = 0;
+    stat ward = 3;
+    stat fire = 0;
+    stat frost = 0;
+    stat volt = 0;
+    stat valor = 0;
+    stat rage = 0;
+    stat phase = 0;
+
+    passive Spoils on defeated { modify atk 2 to source; }
+    passive Thorns on damaged priority 6 limit 1 per turn {
+        deal 1 + self.ward to source;
+    }
+    passive Ward_Pop on damaged when self.ward > 0 priority 5 {
+        heal 4 to self;
+        modify ward -1 to self;
+    }
+
+    /* heavy: ring the party's shields back up, mend them, drain boss rage */
+    ability Bulwark_Bell unlock when self.charge >= 3 priority 4 {
+        heal self.def * 2 to each(side(allies));
+        modify ward 2 to each(side(allies));
+        deal self.def * 2 to target;
+        modify rage -3 to target;
+        modify spd -2 to target;
+        modify charge -3 to self;
+    }
+    /* medium: a ward layer for every ally, and sap the boss's atk */
+    ability Aegis_Chant unlock when self.beat == 0 priority 3 {
+        modify ward 1 to each(side(allies));
+        modify atk -1 to target;
+        modify charge 1 to self;
+        modify beat 1 to self;
+    }
+    /* light: bash scales with ward */
+    ability Shield_Bash priority 1 {
+        deal self.atk + self.ward * 2 - target.def to target;
+        modify charge 1 to self;
+        modify beat -1 to self;
+    }
+}
+
+/* ---------- MAGUS: elemental glass cannon ----------
+   Basic spells attune one element each. Two attuned
+   elements unlock a combo; all three unlock Cataclysm. */
+unit Magus {
+    stat hp = 32;
+    stat atk = 14;
+    stat def = 1;
+    stat spd = 8;
+    stat beat = 0;
+    stat charge = 0;
+    stat ward = 2;
+    stat fire = 0;
+    stat frost = 0;
+    stat volt = 0;
+    stat valor = 0;
+    stat rage = 0;
+    stat phase = 0;
+
+    passive Spoils on defeated { modify atk 2 to source; }
+    /* a ward layer popping feeds the Magus a charge of volt */
+    passive Conduction on damaged when self.ward > 0 priority 6 {
+        modify volt 1 to self;
+    }
+    passive Ward_Pop on damaged when self.ward > 0 priority 5 {
+        heal 4 to self;
+        modify ward -1 to self;
+    }
+
+    /* ultimate: all three elements */
+    ability Cataclysm unlock when self.fire >= 1 and self.frost >= 1 and self.volt >= 1 priority 6 {
+        deal self.atk * 3 + self.ward * 3 - target.def to target;
+        modify def -2 to target;
+        modify fire -1 to self;
+        modify frost -1 to self;
+        modify volt -1 to self;
+    }
+    /* combos: two elements */
+    ability Steam_Burst unlock when self.fire >= 1 and self.frost >= 1 priority 5 {
+        deal self.atk * 2 + self.ward - target.def to target;
+        modify def -2 to target;
+        modify ward 1 to self;
+        modify fire -1 to self;
+        modify frost -1 to self;
+    }
+    ability Overload unlock when self.fire >= 1 and self.volt >= 1 priority 5 {
+        deal self.atk + self.volt * 3 + self.ward - target.def to target;
+        modify hp -6 to target;
+        modify fire -1 to self;
+        modify volt -1 to self;
+    }
+    ability Shatter unlock when self.frost >= 1 and self.volt >= 1 priority 5 {
+        deal self.atk * 2 + self.ward to target;
+        modify spd -2 to target;
+        modify frost -1 to self;
+        modify volt -1 to self;
+    }
+    /* standard: attune an element */
+    ability Ember unlock when self.fire < 1 priority 2 {
+        deal self.atk + 2 + self.ward - target.def to target;
+        modify fire 1 to self;
+    }
+    ability Frost_Shard unlock when self.frost < 1 priority 2 {
+        deal self.atk + self.ward - target.def to target;
+        modify spd -2 to target;
+        modify frost 1 to self;
+    }
+    ability Spark unlock when self.volt < 1 priority 2 {
+        deal self.atk + self.ward - target.def to target;
+        modify volt 1 to self;
+    }
+    /* light: fallback */
+    ability Arcane_Bolt priority 1 {
+        deal self.atk + self.ward - target.def to target;
+    }
+}
+
+/* ---------- HERO: self healer and party healer, scaling with atk ----------
+   beat 0 -> Smite -> 1 -> Smite -> 2 -> Radiant_Mend -> 0 */
+unit Hero {
+    stat hp = 55;
+    stat atk = 12;
+    stat def = 3;
+    stat spd = 6;
+    stat beat = 0;
+    stat charge = 0;
+    stat ward = 1;
+    stat fire = 0;
+    stat frost = 0;
+    stat volt = 0;
+    stat valor = 0;
+    stat rage = 0;
+    stat phase = 0;
+
+    passive Spoils on defeated { modify atk 2 to source; }
+    passive Rally on damaged priority 2 { modify valor 1 to self; }
+    passive Ward_Pop on damaged when self.ward > 0 priority 5 {
+        heal 4 to self;
+        modify ward -1 to self;
+    }
+    passive Second_Wind on damaged
+        when self.hp <= 15 and self.valor >= 2 priority 1 limit 1 per turn {
+        heal self.atk * 2 to self;
+        modify valor -2 to self;
+    }
+
+    /* ultimate: strike the boss and heal the party */
+    ability Dawnbreaker unlock when self.valor >= 3 priority 6 {
+        deal self.atk * 3 - target.def to target;
+        heal self.atk * 2 to each(side(allies));
+        modify valor -3 to self;
+    }
+    /* heavy: party heal that scales with atk, and raises atk */
+    ability Radiant_Mend unlock when self.beat >= 2 priority 4 {
+        heal self.atk * 1.5 to each(side(allies));
+        modify atk 1 to self;
+        modify beat -2 to self;
+    }
+    /* medium: lifesteal swing when hurt */
+    ability Lifeblade unlock when self.hp <= 35 priority 3 {
+        deal self.atk * 2 - target.def to target;
+        heal self.atk to self;
+        modify beat 1 to self;
+    }
+    /* light: basic strike */
+    ability Smite priority 1 {
+        deal self.atk - target.def to target;
+        modify beat 1 to self;
+    }
+}
+
+/* ---------- CINDER TYRANT: the boss ----------
+   Claw builds rage and beat. At beat 2, Inferno_Breath burns
+   the whole party. At rage 3, Slam. Below 120 hp it enters
+   phase two once. */
+unit Cinder_Tyrant {
+    stat hp = 260;
+    stat atk = 14;
+    stat def = 5;
+    stat spd = 7;
+    stat beat = 0;
+    stat charge = 0;
+    stat ward = 0;
+    stat fire = 0;
+    stat frost = 0;
+    stat volt = 0;
+    stat valor = 0;
+    stat rage = 0;
+    stat phase = 0;
+
+    passive Spoils on defeated { modify atk 2 to source; }
+    /* phase one only: burns whoever hits it (silent damage skips this) */
+    passive Magma_Hide on damaged when self.phase == 0 priority 6 limit 1 per turn {
+        deal 3 to source;
+    }
+    passive Fury on damaged priority 3 { modify rage 1 to self; }
+    passive Phase_Two on damaged when self.hp <= 120 and self.phase == 0 priority 9 {
+        modify phase 1 to self;
+        modify atk 5 to self;
+        modify spd 2 to self;
+        heal 25 to self;
+    }
+
+    /* ultimate */
+    ability Cataclysmic_Slam unlock when self.rage >= 3 priority 6 {
+        deal self.atk * 3 - target.def to target;
+        modify rage -3 to self;
+    }
+    /* heavy: hits the whole party */
+    ability Inferno_Breath unlock when self.beat >= 2 priority 4 {
+        deal self.atk - 2 to each(side(enemies));
+        modify beat -2 to self;
+    }
+    /* light */
+    ability Claw priority 1 {
+        deal self.atk * 1.5 - target.def to target;
+        modify rage 1 to self;
+        modify beat 1 to self;
+    }
+}
+
+battle Cinder_Tyrant_Fight {
+    team A: Warden, Magus, Hero;
+    team B: Cinder_Tyrant;
+    seed 41;
+}
+
+check Cinder_Tyrant_Fight cycles;
+check Cinder_Tyrant_Fight conflicts;
+run Cinder_Tyrant_Fight;

@@ -1,0 +1,122 @@
+// Cinderfall - a boss encounter for the DunMa engine.
+// Party A (player): Kael the Ember Knight, Lyra the Pyromancer, Sera the Ash Mender.
+// Party B (rules AI): Cinder, the Ashen Tyrant, and a Cinder Wisp.
+// Every fighter has two mechanics, so each turn is a small decision.
+engine { vital: hp; initiative: spd; attack: atk; }
+policy { order: priority, specific, declared; }
+
+unit Kael {
+    stat hp = 64;
+    stat atk = 9;
+    stat def = 6;
+    stat spd = 5;
+    // Every hit hardens his plate; at low health he patches himself once per turn.
+    passive KindledGuard on damaged limit 1 per turn {
+        modify def 2 to self;
+    }
+    passive LastStand on damaged when self.hp < 18 limit 1 per turn {
+        heal 7 to self;
+    }
+    ability ShieldBash priority 1 {
+        deal self.atk - target.def to target;
+        modify def -1 to target;
+    }
+    ability Rally unlock when self.hp < 30 priority 2 {
+        heal 5 to self;
+        modify atk 3 to self;
+    }
+}
+
+unit Lyra {
+    stat hp = 42;
+    stat atk = 14;
+    stat def = 2;
+    stat spd = 7;
+    // Retaliation burns the attacker; pain also stokes her damage.
+    passive Backdraft on damaged limit 1 per turn {
+        deal 3 to source;
+    }
+    passive Overheat on damaged limit 1 per turn {
+        modify atk 2 to self;
+    }
+    ability Fireball priority 1 {
+        deal self.atk + 2 to target;
+    }
+    ability Combustion unlock when target.hp < 16 priority 3 {
+        deal self.atk + 5 to target;
+    }
+}
+
+unit Sera {
+    stat hp = 50;
+    stat atk = 6;
+    stat def = 3;
+    stat spd = 6;
+    // Her own healing echoes back as extra restoration.
+    passive Fervor on healed limit 1 per turn {
+        heal 2 to source;
+    }
+    passive Resolve on damaged when self.hp < 20 limit 1 per turn {
+        heal 4 to self;
+    }
+    ability Mend priority 1 {
+        heal 6 to self;
+    }
+    ability Blessing unlock when self.hp < 32 priority 2 {
+        heal 4 to self;
+        modify def 3 to self;
+    }
+}
+
+unit Cinder {
+    stat hp = 120;
+    stat atk = 13;
+    stat def = 4;
+    stat spd = 4;
+    // The Tyrant knits embers back together, burns attackers and grows angrier.
+    passive EmberRegrowth on damaged limit 1 per turn {
+        heal 3 to self;
+    }
+    passive MoltenRetort on damaged limit 1 per turn {
+        deal 3 to source;
+    }
+    passive AshenFury on damaged when self.hp < 60 limit 1 per turn {
+        modify atk 4 to self;
+    }
+    ability CinderLash priority 1 {
+        deal self.atk to target;
+    }
+    ability Ashfall unlock when self.hp < 45 priority 3 {
+        deal self.atk + 4 to target;
+        modify def -2 to target;
+    }
+    ability Cinderstorm unlock when self.hp < 30 priority 4 {
+        deal self.atk + 6 to target;
+        heal 4 to self;
+    }
+}
+
+unit Wisp {
+    stat hp = 26;
+    stat atk = 8;
+    stat def = 1;
+    stat spd = 9;
+    // The wisp sears whoever strikes it and bursts when it finally dies.
+    passive Sear on damaged limit 2 per turn {
+        deal 2 to source;
+    }
+    passive EmberBurst on defeated {
+        deal 5 to source;
+    }
+    ability Scorch priority 1 {
+        deal self.atk - target.def to target;
+    }
+}
+
+battle Cinderfall {
+    team A: Kael, Lyra, Sera;
+    team B: Cinder, Wisp;
+    seed 7;
+}
+
+run Cinderfall;

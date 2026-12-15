@@ -1,0 +1,165 @@
+/* ==========================================================
+   RHYTHM BRAWL - a combat system for DunMa
+   Fights are songs: build the beat, cash in the hype,
+   pop the shield, steal the spotlight.
+
+   Five mechanics, all built from DunMa's own primitives:
+
+   1. BEAT   - a counter stat. Unlock conditions on abilities
+               turn it into a combo loop (a tiny state machine).
+   2. HYPE   - taking damage charges a comeback move.
+   3. WARD   - shield layers. Each layer heals back part of a
+               hit, then pops. (damage lowers hp only, so the
+               shield is built from heal + modify)
+   4. TEMPO  - modify spd. Initiative is re-sorted every round,
+               and Drummer's damage scales with spd, so slowing
+               a Drummer shrinks its hits.
+   5. SPOILS - whoever lands the killing blow gains atk.
+
+   Notes on the engine rules this ruleset leans on:
+   - modify is silent: it emits no damaged or healed event, so
+     Poison_Dart slips past Thorns, Ward_Pop, and Fury.
+   - A unit with no unlocked ability makes a basic attack for its
+     full atk, ignoring def (Brawler relies on this).
+   - target is picked by the seeded generator, so the same
+     ruleset and seed always replay identically.
+   ========================================================== */
+
+engine { vital: hp; initiative: spd; attack: atk; }
+
+/* Highest priority first, then the rule with more comparisons,
+   then declaration order. Ends in declared, so no unranked pairs. */
+policy { order: priority, specific, declared; }
+
+/* ---------- DRUMMER: the combo loop ----------
+   beat 0 -> Tap -> 1 -> Backbeat -> 2 -> Crescendo -> 0
+   Backbeat adds 1 spd, so the song speeds up as it goes. */
+unit Drummer {
+    stat hp = 42;
+    stat atk = 3;
+    stat def = 2;
+    stat spd = 6;
+    stat beat = 0;
+    stat hype = 0;
+    stat ward = 0;
+
+    passive Spoils on defeated { modify atk 2 to source; }
+
+    ability Crescendo unlock when self.beat >= 2 priority 3 {
+        deal self.atk * 2 + self.spd * 2 - target.def to target;
+        modify beat -2 to self;
+    }
+    ability Backbeat unlock when self.beat == 1 priority 2 {
+        deal self.atk + self.spd - target.def to target;
+        modify spd 1 to self;
+        modify beat 1 to self;
+    }
+    ability Tap priority 1 {
+        deal self.atk + self.spd - target.def to target;
+        modify beat 1 to self;
+    }
+}
+
+/* ---------- BRAWLER: pain becomes power ----------
+   Every hit taken adds hype. At 3 hype, Rampage.
+   Low on hp with 2+ hype, Second_Wind patches it up.
+   Dying, it swings back at whoever finished it. */
+unit Brawler {
+    stat hp = 42;
+    stat atk = 6;
+    stat def = 1;
+    stat spd = 4;
+    stat beat = 0;
+    stat hype = 0;
+    stat ward = 0;
+
+    passive Spoils on defeated { modify atk 2 to source; }
+    passive Last_Roar on defeated priority 2 limit 1 per turn {
+        deal self.atk * 2 to source;
+    }
+    passive Fury on damaged priority 2 { modify hype 1 to self; }
+    passive Second_Wind on damaged
+        when self.hp <= 12 and self.hype >= 2 priority 1 limit 1 per turn {
+        heal 6 to self;
+        modify hype -2 to self;
+    }
+
+    ability Rampage unlock when self.hype >= 3 priority 2 {
+        deal self.atk * 2 - target.def to target;
+        heal 3 to self;
+        modify hype -3 to self;
+    }
+    /* No always-on ability on purpose: with none unlocked, the
+       engine falls back to a basic attack (atk, ignores def). */
+}
+
+/* ---------- BULWARK: shield layers ----------
+   Starts with 2 ward. Each layer heals 2 when the Bulwark is
+   hit, then pops. Thorns hit harder the more ward is up
+   (it has higher priority, so it reads ward before it pops).
+   With no ward left, Raise_Shield outranks everything. */
+unit Bulwark {
+    stat hp = 34;
+    stat atk = 5;
+    stat def = 4;
+    stat spd = 3;
+    stat beat = 0;
+    stat hype = 0;
+    stat ward = 2;
+
+    passive Spoils on defeated { modify atk 2 to source; }
+    passive Thorns on damaged priority 6 limit 1 per turn {
+        deal 1 + self.ward to source;
+    }
+    passive Ward_Pop on damaged when self.ward > 0 priority 5 {
+        heal 2 to self;
+        modify ward -1 to self;
+    }
+
+    ability Raise_Shield unlock when self.ward < 1 priority 3 {
+        modify ward 3 to self;
+    }
+    ability Shield_Bash priority 1 {
+        deal self.atk + self.ward * 2 - target.def to target;
+        modify spd -1 to target;
+    }
+}
+
+/* ---------- TRICKSTER: slow them, then poke through armor ----------
+   Alternates Trip (chip damage + slow) and Poison_Dart (silent
+   true damage). Slippery rewards being faster than the attacker,
+   and Trip and Dart are what keep it faster. */
+unit Trickster {
+    stat hp = 38;
+    stat atk = 4;
+    stat def = 1;
+    stat spd = 9;
+    stat beat = 0;
+    stat hype = 0;
+    stat ward = 0;
+
+    passive Spoils on defeated { modify atk 2 to source; }
+    passive Slippery on damaged when self.spd > source.spd limit 1 per turn {
+        heal 3 to self;
+    }
+
+    ability Poison_Dart unlock when self.beat == 1 priority 3 {
+        modify hp -8 to target;
+        modify beat -1 to self;
+    }
+    ability Trip unlock when self.beat == 0 priority 2 {
+        deal self.atk - target.def to target;
+        modify spd -2 to target;
+        modify beat 1 to self;
+    }
+}
+
+battle Showcase {
+    team A: Drummer, Bulwark;
+    team B: Brawler, Trickster;
+    seed 41;
+}
+
+check Showcase cycles;
+check Showcase conflicts;
+run Showcase;
