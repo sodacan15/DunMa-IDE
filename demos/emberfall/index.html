@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>Emberfall · Cinder Court</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main id="game" class="game" aria-label="Emberfall, a DunMa-powered card RPG">
+    <div class="backdrop" aria-hidden="true">
+      <div class="moon"><span class="clock-hand hour"></span><span class="clock-hand minute"></span></div>
+      <div class="haze haze-a"></div>
+      <div class="haze haze-b"></div>
+      <div class="embers"></div>
+      <div class="ruins">
+        <i class="spire s1"></i><i class="spire s2"></i><i class="spire s3"></i>
+        <i class="spire s4"></i><i class="spire s5"></i><i class="spire s6"></i>
+        <i class="arch a1"></i><i class="arch a2"></i>
+      </div>
+      <div class="floor"></div>
+      <div class="vignette"></div>
+      <div class="grain"></div>
+    </div>
+
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">✦</div>
+        <div>
+          <h1>EMBERFALL</h1>
+          <p>CINDER COURT · RULES BY DUNMA</p>
+        </div>
+      </div>
+      <div class="crest" aria-hidden="true">⌁</div>
+      <div class="topmeta">
+        <span class="meta-chip" id="seed-chip">SEED 23</span>
+        <span class="meta-chip" id="round-chip">ROUND 1</span>
+        <span class="meta-chip" id="loadout-chip" title="A fresh subset of each combatant's declared DunMa abilities is drawn for every run.">LOADOUT ✦</span>
+        <button class="icon-btn" id="auto-btn" type="button" title="Let the interface choose for your party">MANUAL</button>
+        <button class="icon-btn" id="speed-btn" type="button" title="Playback speed">1×</button>
+        <button class="icon-btn" id="reroll-btn" type="button" title="Randomize skillsets and start a new run">REROLL</button>
+        <button class="icon-btn" id="restart-btn" type="button" title="Restart with the same skillsets">RESTART</button>
+      </div>
+    </header>
+
+    <section class="arena" id="arena" aria-label="Battlefield">
+      <div class="arena-viewport" id="arena-viewport">
+        <div class="arena-surface" id="arena-surface">
+          <div class="board-grid" id="board-grid" aria-label="Battle board"></div>
+          <div class="team allies" id="allies"></div>
+          <div class="team enemies" id="enemies"></div>
+        </div>
+      </div>
+      <div class="camera-hint" aria-hidden="true">SCROLL ZOOM · ARROWS PAN</div>
+      <div class="center-mark" aria-hidden="false">
+        <div class="chain-meter" title="Chain bonus: consecutive party actions raise the chain. Enemies reset it.">
+          <span>CHAIN</span><b id="chain-value">0</b>
+          <div class="chain-bar" id="chain-bar"><i></i></div>
+        </div>
+        <div class="turn-order" id="turn-order" aria-label="Turn order"></div>
+        <div class="sigil"></div>
+        <div class="turn-caption" id="turn-caption">THE COURT IS WAITING</div>
+      </div>
+      <div class="fx-layer" id="fx"></div>
+    </section>
+
+    <aside class="combat-log" id="log" aria-live="polite"></aside>
+
+    <div class="banner" id="banner" aria-live="polite"></div>
+
+    <footer class="handbar">
+      <div class="pile draw-pile" title="Cards available this turn">
+        <span class="pile-art">✦</span>
+        <span class="pile-count" id="draw-count">0</span>
+        <small>SKILLS</small>
+      </div>
+
+      <div class="hand" id="hand" aria-label="Action cards"></div>
+
+      <div class="energy combo-meter" title="Combo built by the active fighter">
+        <div class="energy-orb combo-orb"><strong id="combo-value">0</strong></div>
+        <div class="combo-pips" id="combo-pips" aria-hidden="true"></div>
+        <div class="resonance-track" title="Resonance: fills from damage and combo. At full, the next assist is free."><span id="resonance-fill"></span></div>
+        <small>COMBO</small>
+      </div>
+
+      <div class="pile discard-pile" title="Actions resolved">
+        <span class="pile-art">✧</span>
+        <span class="pile-count" id="discard-count">0</span>
+        <small>SPENT</small>
+      </div>
+    </footer>
+
+    <div class="intro lobby" id="intro">
+      <div class="lobby-inner">
+        <header class="lobby-head">
+          <p class="intro-kicker">A DUNMA COMBAT SCENARIO</p>
+          <h2>EMBERFALL</h2>
+          <p class="intro-sub">Three wanderers. A masked Curator. A court that remembers every debt.</p>
+        </header>
+
+        <nav class="lobby-nav" id="lobby-nav" aria-label="Lobby menu">
+          <button type="button" data-view="matches" class="active">MAP</button>
+          <button type="button" data-view="loadout">LOADOUT</button>
+        </nav>
+
+        <section class="lobby-section" data-panel="matches">
+          <div class="section-head"><h3>SAMPLE MATCHES</h3><span>QUICK DEPLOY</span></div>
+          <div class="match-grid" id="match-grid"></div>
+        </section>
+
+        <section class="lobby-section" data-panel="loadout">
+          <div class="section-head"><h3>BUILD A LOADOUT</h3><span>SELECT 3 MEMBERS + 1 ASSIST</span></div>
+          <div class="loadout">
+            <div class="roster" id="roster"></div>
+            <aside class="loadout-summary">
+              <div class="slot-label">YOUR PARTY</div>
+              <div class="party-slots" id="party-slots"></div>
+              <div class="slot-label">ASSIST</div>
+              <div class="assist-slots" id="assist-slots"></div>
+              <div class="slot-label">ARTIFACT</div>
+              <div class="artifact-slots" id="artifact-slots"></div>
+              <div class="slot-label">STAGE</div>
+              <div class="stage-slots" id="stage-slots"></div>
+              <div class="slot-label">DOSSIER</div>
+              <div class="char-preview" id="char-preview"></div>
+              <div class="slot-label">CONTRACT</div>
+              <select id="contract-select" class="contract-select" aria-label="Enemy contract"></select>
+              <button class="enter-btn" id="deploy-btn" type="button" disabled>ENTER THE COURT</button>
+            </aside>
+          </div>
+        </section>
+
+        <p class="intro-foot">Rules, units and resolution: <b>DunMa</b> · Stage &amp; decisions: <b>JavaScript</b></p>
+      </div>
+    </div>
+  </main>
+
+  <noscript>Emberfall needs JavaScript to run the DunMa rules and animate the battle.</noscript>
+  <script src="vendor/dunma-core.js"></script>
+  <script src="vendor/play-engine.js"></script>
+  <script src="rules-source.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

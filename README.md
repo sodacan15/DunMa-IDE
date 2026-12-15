@@ -58,6 +58,10 @@ The bundled project ships four sample programs (`skirmish`, `cycle_demo`, `cinde
 * **From source:** `npm install`, then `npm run dev` (browser), `npm run desktop` (Electron), `npm run package:win` (folder app) or `npm run package:portable` (zip).
 * Requires **Node.js 20+**.
 
+## Demos
+
+* [`demos/emberfall`](demos/emberfall) - **Emberfall · Cinder Court**, a card RPG built on DunMa. It is completely self-contained: open `demos/emberfall/index.html` in a browser - no server or build step (the compiled runtime and rule bundle are included).
+
 ## Documentation
 
 * [Full technical documentation](docs/DOCUMENTATION.md)
